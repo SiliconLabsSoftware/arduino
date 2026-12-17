@@ -230,6 +230,38 @@ void MatterWindowCoveringPluginServerInitCallback()
   ;
 }
 
+// Handles a LockDoor/UnlockDoor command. The Door Lock server has already checked the PIN code against
+// the users' credentials (if one was sent or is required) - this applies the new state and reports the
+// operation as a remote one, with the PIN credential that authorized it, through a LockOperation event.
+static bool HandleDoorLockCommand(DeviceDoorLock* door_lock_device,
+                                  DeviceDoorLock::lock_state_t state,
+                                  const Nullable<chip::FabricIndex>& fabricIdx,
+                                  const Nullable<chip::NodeId>& nodeId,
+                                  const Optional<chip::ByteSpan>& pinCode,
+                                  DoorLock::OperationErrorEnum& err)
+{
+  Nullable<uint16_t> userIndexNullable;
+  Nullable<List<const CredentialStruct> > credentials;
+  CredentialStruct credential;
+
+  if (pinCode.HasValue()) {
+    uint16_t userIndex = 0;
+    uint16_t credentialIndex = 0;
+    if (!door_lock_device->FindPinCredential(pinCode.Value(), userIndex, credentialIndex)) {
+      err = DoorLock::OperationErrorEnum::kInvalidCredential;
+      return false;
+    }
+    if (userIndex != 0) {
+      userIndexNullable.SetNonNull(userIndex);
+    }
+    credential.credentialType = CredentialTypeEnum::kPin;
+    credential.credentialIndex = credentialIndex;
+    credentials.SetNonNull(List<const CredentialStruct>(&credential, 1));
+  }
+
+  return door_lock_device->SetLockState(state, OperationSourceEnum::kRemote, userIndexNullable, credentials, fabricIdx, nodeId);
+}
+
 bool emberAfPluginDoorLockOnDoorLockCommand(chip::EndpointId endpointId,
                                             const Nullable<chip::FabricIndex>& fabricIdx,
                                             const Nullable<chip::NodeId>& nodeId,
@@ -242,9 +274,7 @@ bool emberAfPluginDoorLockOnDoorLockCommand(chip::EndpointId endpointId,
     return false;
   }
   if (dev->GetDeviceType() == Device::device_type_t::kDeviceType_DoorLock) {
-    DeviceDoorLock* door_lock_device = static_cast<DeviceDoorLock*>(dev);
-    door_lock_device->SetLockState(DeviceDoorLock::lock_state_t::LOCKED);
-    return true;
+    return HandleDoorLockCommand(static_cast<DeviceDoorLock*>(dev), DeviceDoorLock::lock_state_t::LOCKED, fabricIdx, nodeId, pinCode, err);
   }
   return false;
 }
@@ -261,9 +291,55 @@ bool emberAfPluginDoorLockOnDoorUnlockCommand(chip::EndpointId endpointId,
     return false;
   }
   if (dev->GetDeviceType() == Device::device_type_t::kDeviceType_DoorLock) {
-    DeviceDoorLock* door_lock_device = static_cast<DeviceDoorLock*>(dev);
-    door_lock_device->SetLockState(DeviceDoorLock::lock_state_t::UNLOCKED);
-    return true;
+    return HandleDoorLockCommand(static_cast<DeviceDoorLock*>(dev), DeviceDoorLock::lock_state_t::UNLOCKED, fabricIdx, nodeId, pinCode, err);
   }
   return false;
+}
+
+bool emberAfPluginDoorLockGetUser(chip::EndpointId endpointId, uint16_t userIndex, EmberAfPluginDoorLockUserInfo& user)
+{
+  uint16_t endpointIndex = emberAfGetDynamicIndexFromEndpoint(endpointId);
+  Device* dev = GetDeviceForEndpointIndex(endpointIndex);
+  if (!dev || (dev->GetDeviceType() != Device::device_type_t::kDeviceType_DoorLock)) {
+    return false;
+  }
+  return static_cast<DeviceDoorLock*>(dev)->GetUser(userIndex, user);
+}
+
+bool emberAfPluginDoorLockSetUser(chip::EndpointId endpointId, uint16_t userIndex, chip::FabricIndex creator,
+                                  chip::FabricIndex modifier, const chip::CharSpan& userName, uint32_t uniqueId,
+                                  UserStatusEnum userStatus, UserTypeEnum usertype, CredentialRuleEnum credentialRule,
+                                  const CredentialStruct* credentials, size_t totalCredentials)
+{
+  uint16_t endpointIndex = emberAfGetDynamicIndexFromEndpoint(endpointId);
+  Device* dev = GetDeviceForEndpointIndex(endpointIndex);
+  if (!dev || (dev->GetDeviceType() != Device::device_type_t::kDeviceType_DoorLock)) {
+    return false;
+  }
+  return static_cast<DeviceDoorLock*>(dev)->SetUser(userIndex, creator, modifier, userName, uniqueId, userStatus,
+                                                    usertype, credentialRule, credentials, totalCredentials);
+}
+
+bool emberAfPluginDoorLockGetCredential(chip::EndpointId endpointId, uint16_t credentialIndex, CredentialTypeEnum credentialType,
+                                        EmberAfPluginDoorLockCredentialInfo& credential)
+{
+  uint16_t endpointIndex = emberAfGetDynamicIndexFromEndpoint(endpointId);
+  Device* dev = GetDeviceForEndpointIndex(endpointIndex);
+  if (!dev || (dev->GetDeviceType() != Device::device_type_t::kDeviceType_DoorLock)) {
+    return false;
+  }
+  return static_cast<DeviceDoorLock*>(dev)->GetCredential(credentialIndex, credentialType, credential);
+}
+
+bool emberAfPluginDoorLockSetCredential(chip::EndpointId endpointId, uint16_t credentialIndex, chip::FabricIndex creator,
+                                        chip::FabricIndex modifier, DlCredentialStatus credentialStatus,
+                                        CredentialTypeEnum credentialType, const chip::ByteSpan& credentialData)
+{
+  uint16_t endpointIndex = emberAfGetDynamicIndexFromEndpoint(endpointId);
+  Device* dev = GetDeviceForEndpointIndex(endpointIndex);
+  if (!dev || (dev->GetDeviceType() != Device::device_type_t::kDeviceType_DoorLock)) {
+    return false;
+  }
+  return static_cast<DeviceDoorLock*>(dev)->SetCredential(credentialIndex, creator, modifier, credentialStatus,
+                                                          credentialType, credentialData);
 }

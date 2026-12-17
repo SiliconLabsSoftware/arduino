@@ -39,15 +39,17 @@ class MatterDoorLock : public ArduinoMatterAppliance {
 public:
   MatterDoorLock();
   ~MatterDoorLock();
-  bool begin();
-  void end();
+  bool begin() override;
+  void end() override;
   bool is_locked();
   void set_locked(bool locked);
   void toggle();
   void operator=(bool state);
   operator bool();
 
-private:
+protected:
+  bool add_door_lock_endpoint(DeviceDoorLock* door_lock_device, const EmberAfCluster* clusters, size_t cluster_count);
+
   DeviceDoorLock* door_lock_device;
   EmberAfEndpointType* device_endpoint;
   DataVersion* endpoint_dataversion_storage;

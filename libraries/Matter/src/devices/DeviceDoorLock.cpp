@@ -50,6 +50,84 @@ void DeviceDoorLock::SetLockState(DeviceDoorLock::lock_state_t state)
   }
 }
 
+bool DeviceDoorLock::SetLockState(DeviceDoorLock::lock_state_t state,
+                                  OperationSourceEnum op_source,
+                                  const chip::app::DataModel::Nullable<uint16_t>& user_index,
+                                  const chip::app::DataModel::Nullable<chip::app::DataModel::List<const CredentialStructType> >& credentials,
+                                  const chip::app::DataModel::Nullable<chip::FabricIndex>& fabric_index,
+                                  const chip::app::DataModel::Nullable<chip::NodeId>& node_id)
+{
+  bool changed = this->lock_state != state;
+  this->SetLockState(state);
+  // Always report LockState for an operation, even if it did not change: controllers (e.g. Home Assistant)
+  // optimistically show 'locking'/'unlocking' and wait for a LockState report to settle their state.
+  if (!changed) {
+    this->HandleDoorLockDeviceStatusChanged(kChanged_LockState);
+  }
+  return DoorLockServer::Instance().SetLockState(this->endpoint_id,
+                                                 static_cast<DlLockState>(state),
+                                                 op_source,
+                                                 user_index,
+                                                 credentials,
+                                                 fabric_index,
+                                                 node_id);
+}
+
+bool DeviceDoorLock::FindPinCredential(const chip::ByteSpan& pin, uint16_t& out_user_index, uint16_t& out_credential_index)
+{
+  (void)pin;
+  (void)out_user_index;
+  (void)out_credential_index;
+  return false;
+}
+
+bool DeviceDoorLock::GetUser(uint16_t user_index, EmberAfPluginDoorLockUserInfo& user)
+{
+  (void)user_index;
+  (void)user;
+  return false;
+}
+
+bool DeviceDoorLock::SetUser(uint16_t user_index, chip::FabricIndex creator, chip::FabricIndex modifier,
+                             const chip::CharSpan& user_name, uint32_t unique_id, UserStatusEnum user_status,
+                             UserTypeEnum user_type, CredentialRuleEnum credential_rule,
+                             const CredentialStructType* credentials, size_t total_credentials)
+{
+  (void)user_index;
+  (void)creator;
+  (void)modifier;
+  (void)user_name;
+  (void)unique_id;
+  (void)user_status;
+  (void)user_type;
+  (void)credential_rule;
+  (void)credentials;
+  (void)total_credentials;
+  return false;
+}
+
+bool DeviceDoorLock::GetCredential(uint16_t credential_index, CredentialTypeEnum credential_type,
+                                   EmberAfPluginDoorLockCredentialInfo& credential)
+{
+  (void)credential_index;
+  (void)credential_type;
+  (void)credential;
+  return false;
+}
+
+bool DeviceDoorLock::SetCredential(uint16_t credential_index, chip::FabricIndex creator, chip::FabricIndex modifier,
+                                   DlCredentialStatus credential_status, CredentialTypeEnum credential_type,
+                                   const chip::ByteSpan& credential_data)
+{
+  (void)credential_index;
+  (void)creator;
+  (void)modifier;
+  (void)credential_status;
+  (void)credential_type;
+  (void)credential_data;
+  return false;
+}
+
 uint32_t DeviceDoorLock::GetDoorLockClusterFeatureMap()
 {
   return this->door_lock_cluster_feature_map;

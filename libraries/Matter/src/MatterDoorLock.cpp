@@ -92,6 +92,20 @@ bool MatterDoorLock::begin()
   if (door_lock_device == nullptr) {
     return false;
   }
+  return this->add_door_lock_endpoint(door_lock_device, doorLockEndpointClusters, ArraySize(doorLockEndpointClusters));
+}
+
+/***************************************************************************//**
+ * Adds a door lock device to the Matter data model on a new dynamic endpoint
+ *
+ * @param[in] door_lock_device the device to add - deleted if adding it fails
+ * @param[in] clusters the cluster list of the endpoint
+ * @param[in] cluster_count the number of clusters in the list
+ *
+ * @return true if the endpoint was added, false otherwise
+ ******************************************************************************/
+bool MatterDoorLock::add_door_lock_endpoint(DeviceDoorLock* door_lock_device, const EmberAfCluster* clusters, size_t cluster_count)
+{
   door_lock_device->SetReachable(true);
   door_lock_device->SetProductName("Door lock");
 
@@ -104,12 +118,12 @@ bool MatterDoorLock::begin()
     delete(door_lock_device);
     return false;
   }
-  new_endpoint->cluster = doorLockEndpointClusters;
-  new_endpoint->clusterCount = ArraySize(doorLockEndpointClusters);
+  new_endpoint->cluster = clusters;
+  new_endpoint->clusterCount = static_cast<uint8_t>(cluster_count);
   new_endpoint->endpointSize = 0;
 
   // Create data version storage for the endpoint
-  size_t dataversion_size = ArraySize(doorLockEndpointClusters) * sizeof(DataVersion);
+  size_t dataversion_size = cluster_count * sizeof(DataVersion);
   DataVersion* new_device_data_version = (DataVersion*)malloc(dataversion_size);
   if (new_device_data_version == nullptr) {
     delete(door_lock_device);
@@ -121,7 +135,7 @@ bool MatterDoorLock::begin()
   int result = AddDeviceEndpoint(door_lock_device,
                                  new_endpoint,
                                  Span<const EmberAfDeviceType>(gDoorLockDeviceTypes),
-                                 Span<DataVersion>(new_device_data_version, ArraySize(doorLockEndpointClusters)),
+                                 Span<DataVersion>(new_device_data_version, cluster_count),
                                  1);
   if (result < 0) {
     delete(door_lock_device);

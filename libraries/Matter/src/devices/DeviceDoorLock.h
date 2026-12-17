@@ -27,6 +27,7 @@
 #pragma once
 
 #include "MatterDevice.h"
+#include <door-lock-server.h>
 
 class DeviceDoorLock : public Device
 {
@@ -45,10 +46,35 @@ public:
     UNKNOWN = 255,
   };
 
+  using CredentialTypeEnum = chip::app::Clusters::DoorLock::CredentialTypeEnum;
+  using OperationSourceEnum = chip::app::Clusters::DoorLock::OperationSourceEnum;
+  using UserStatusEnum = chip::app::Clusters::DoorLock::UserStatusEnum;
+  using UserTypeEnum = chip::app::Clusters::DoorLock::UserTypeEnum;
+  using CredentialRuleEnum = chip::app::Clusters::DoorLock::CredentialRuleEnum;
+  using CredentialStructType = chip::app::Clusters::DoorLock::Structs::CredentialStruct::Type;
+
   lock_state_t GetLockState();
   void SetLockState(lock_state_t state);
+  bool SetLockState(lock_state_t state,
+                    OperationSourceEnum op_source,
+                    const chip::app::DataModel::Nullable<uint16_t>& user_index,
+                    const chip::app::DataModel::Nullable<chip::app::DataModel::List<const CredentialStructType> >& credentials,
+                    const chip::app::DataModel::Nullable<chip::FabricIndex>& fabric_index = chip::app::DataModel::NullNullable,
+                    const chip::app::DataModel::Nullable<chip::NodeId>& node_id = chip::app::DataModel::NullNullable);
 
-  uint32_t GetDoorLockClusterFeatureMap();
+  virtual bool FindPinCredential(const chip::ByteSpan& pin, uint16_t& out_user_index, uint16_t& out_credential_index);
+  virtual bool GetUser(uint16_t user_index, EmberAfPluginDoorLockUserInfo& user);
+  virtual bool SetUser(uint16_t user_index, chip::FabricIndex creator, chip::FabricIndex modifier,
+                       const chip::CharSpan& user_name, uint32_t unique_id, UserStatusEnum user_status,
+                       UserTypeEnum user_type, CredentialRuleEnum credential_rule,
+                       const CredentialStructType* credentials, size_t total_credentials);
+  virtual bool GetCredential(uint16_t credential_index, CredentialTypeEnum credential_type,
+                             EmberAfPluginDoorLockCredentialInfo& credential);
+  virtual bool SetCredential(uint16_t credential_index, chip::FabricIndex creator, chip::FabricIndex modifier,
+                             DlCredentialStatus credential_status, CredentialTypeEnum credential_type,
+                             const chip::ByteSpan& credential_data);
+
+  virtual uint32_t GetDoorLockClusterFeatureMap();
   uint16_t GetDoorLockClusterRevision();
 
   CHIP_ERROR HandleReadEmberAfAttribute(ClusterId clusterId,
