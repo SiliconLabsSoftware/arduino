@@ -25,6 +25,7 @@
  */
 
 #include "Wire.h"
+#include "task.h"
 
 using namespace arduino;
 
@@ -218,7 +219,11 @@ void TwoWire::beginTransmission(uint8_t follower_address)
     return;
   }
 
-  xSemaphoreTake(this->wire_mutex, portMAX_DELAY);
+  // The mutex is not recursive - don't take it again if the current task already holds it
+  if (xSemaphoreGetMutexHolder(this->wire_mutex) != xTaskGetCurrentTaskHandle()) {
+    xSemaphoreTake(this->wire_mutex, portMAX_DELAY);
+  }
+  this->tx_buf_write_idx = 0u;
   this->follower_address = follower_address;
   transmission_in_progress = true;
 }
@@ -229,6 +234,11 @@ uint8_t TwoWire::endTransmission(bool stop)
 
   if (this->role == wire_role_t::NOT_INITIALIZED || this->role == wire_role_t::FOLLOWER) {
     return WireStatus::OTHER_ERROR;
+  }
+
+  // Only the task which started the transmission can end it - otherwise there's nothing to send
+  if (xSemaphoreGetMutexHolder(this->wire_mutex) != xTaskGetCurrentTaskHandle()) {
+    return WireStatus::SUCCESS;
   }
 
   // force success if no data is sent
